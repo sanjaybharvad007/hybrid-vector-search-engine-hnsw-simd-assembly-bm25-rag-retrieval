@@ -1,0 +1,239 @@
+{
+ "seeds": [
+  {
+   "seed": 0,
+   "docs": 20000,
+   "queries_per_kind": 2000,
+   "vocabulary": 11839,
+   "paraphrase": {
+    "dense": {
+     "queries": 2000,
+     "recall@10": 0.828,
+     "mrr": 0.6337934523809527
+    },
+    "lexical": {
+     "queries": 2000,
+     "recall@10": 0.6085,
+     "mrr": 0.5046355158730166
+    },
+    "hybrid": {
+     "queries": 2000,
+     "recall@10": 0.8245,
+     "mrr": 0.6269861111111116
+    }
+   },
+   "keyword": {
+    "dense": {
+     "queries": 2000,
+     "recall@10": 0.0,
+     "mrr": 0.0
+    },
+    "lexical": {
+     "queries": 2000,
+     "recall@10": 1.0,
+     "mrr": 1.0
+    },
+    "hybrid": {
+     "queries": 2000,
+     "recall@10": 1.0,
+     "mrr": 1.0
+    }
+   },
+   "mixed": {
+    "dense": {
+     "queries": 2000,
+     "recall@10": 0.396,
+     "mrr": 0.20984226190476168
+    },
+    "lexical": {
+     "queries": 2000,
+     "recall@10": 1.0,
+     "mrr": 0.9514999999999996
+    },
+    "hybrid": {
+     "queries": 2000,
+     "recall@10": 0.9315,
+     "mrr": 0.5541579365079362
+    }
+   }
+  },
+  {
+   "seed": 1,
+   "docs": 20000,
+   "queries_per_kind": 2000,
+   "vocabulary": 11810,
+   "paraphrase": {
+    "dense": {
+     "queries": 2000,
+     "recall@10": 0.829,
+     "mrr": 0.6338261904761904
+    },
+    "lexical": {
+     "queries": 2000,
+     "recall@10": 0.6345,
+     "mrr": 0.5252238095238101
+    },
+    "hybrid": {
+     "queries": 2000,
+     "recall@10": 0.8345,
+     "mrr": 0.6388343253968249
+    }
+   },
+   "keyword": {
+    "dense": {
+     "queries": 2000,
+     "recall@10": 0.0,
+     "mrr": 0.0
+    },
+    "lexical": {
+     "queries": 2000,
+     "recall@10": 1.0,
+     "mrr": 1.0
+    },
+    "hybrid": {
+     "queries": 2000,
+     "recall@10": 1.0,
+     "mrr": 1.0
+    }
+   },
+   "mixed": {
+    "dense": {
+     "queries": 2000,
+     "recall@10": 0.4045,
+     "mrr": 0.21394285714285693
+    },
+    "lexical": {
+     "queries": 2000,
+     "recall@10": 1.0,
+     "mrr": 0.9592083333333329
+    },
+    "hybrid": {
+     "queries": 2000,
+     "recall@10": 0.9375,
+     "mrr": 0.557130952380952
+    }
+   }
+  },
+  {
+   "seed": 2,
+   "docs": 20000,
+   "queries_per_kind": 2000,
+   "vocabulary": 11744,
+   "paraphrase": {
+    "dense": {
+     "queries": 2000,
+     "recall@10": 0.811,
+     "mrr": 0.6139166666666672
+    },
+    "lexical": {
+     "queries": 2000,
+     "recall@10": 0.612,
+     "mrr": 0.49883888888888955
+    },
+    "hybrid": {
+     "queries": 2000,
+     "recall@10": 0.827,
+     "mrr": 0.6157501984126987
+    }
+   },
+   "keyword": {
+    "dense": {
+     "queries": 2000,
+     "recall@10": 0.0,
+     "mrr": 0.0
+    },
+    "lexical": {
+     "queries": 2000,
+     "recall@10": 1.0,
+     "mrr": 1.0
+    },
+    "hybrid": {
+     "queries": 2000,
+     "recall@10": 1.0,
+     "mrr": 1.0
+    }
+   },
+   "mixed": {
+    "dense": {
+     "queries": 2000,
+     "recall@10": 0.3915,
+     "mrr": 0.21081825396825365
+    },
+    "lexical": {
+     "queries": 2000,
+     "recall@10": 1.0,
+     "mrr": 0.961125
+    },
+    "hybrid": {
+     "queries": 2000,
+     "recall@10": 0.929,
+     "mrr": 0.559914880952381
+    }
+   }
+  }
+ ],
+ "overlap_sweep": [
+  {
+   "words_kept": 0.0,
+   "dense": 0.565,
+   "lexical": 0.0,
+   "hybrid": 0.335
+  },
+  {
+   "words_kept": 0.15,
+   "dense": 0.739,
+   "lexical": 0.293,
+   "hybrid": 0.667
+  },
+  {
+   "words_kept": 0.3,
+   "dense": 0.807,
+   "lexical": 0.64,
+   "hybrid": 0.843
+  },
+  {
+   "words_kept": 0.5,
+   "dense": 0.929,
+   "lexical": 0.903,
+   "hybrid": 0.962
+  },
+  {
+   "words_kept": 0.8,
+   "dense": 0.994,
+   "lexical": 0.995,
+   "hybrid": 0.997
+  }
+ ],
+ "training_sweep": [
+  {
+   "pairs": 1000,
+   "dense": 0.187,
+   "hybrid": 0.598,
+   "lexical": 0.615
+  },
+  {
+   "pairs": 3000,
+   "dense": 0.258,
+   "hybrid": 0.619,
+   "lexical": 0.615
+  },
+  {
+   "pairs": 10000,
+   "dense": 0.608,
+   "hybrid": 0.736,
+   "lexical": 0.615
+  },
+  {
+   "pairs": 20000,
+   "dense": 0.838,
+   "hybrid": 0.838,
+   "lexical": 0.615
+  },
+  {
+   "pairs": 50000,
+   "dense": 0.972,
+   "hybrid": 0.928,
+   "lexical": 0.615
+  }
+ ]
+}
