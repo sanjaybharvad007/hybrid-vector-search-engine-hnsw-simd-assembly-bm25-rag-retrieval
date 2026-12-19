@@ -1,0 +1,25 @@
+# Interfaces and file formats
+
+## libvsearch (C++, `native/vsearch.h`)
+
+| Function | Meaning |
+|---|---|
+| `vs_create(dim, m, ef_construction, seed)` | new empty index; null if a parameter is invalid |
+| `vs_add(index, vectors, n)` | append n vectors (row by row); returns the first new id |
+| `vs_search(index, query, k, ef, ids, distances)` | approximate; returns the number of results written |
+| `vs_search_exact(index, query, k, ids, distances)` | exact scan |
+| `vs_save(index, path)` / `vs_load(path)` | 0 on success / null on any invalid file |
+| `vs_size`, `vs_dim`, `vs_memory_bytes`, `vs_distance_count` | counters |
+| `vs_kernels_available()`, `vs_set_kernel(k)`, `vs_get_kernel()` | 0 scalar, 1 AVX2 intrinsics, 2 assembly |
+| `vs_l2sq(kernel, a, b, n)`, `vs_benchmark(kernel, dim, iterations)` | one distance; nanoseconds per distance |
+
+Distances are squared Euclidean. `distances` may be null.
+
+## liblexical (Rust, `lexical/lexical.h`)
+
+| Function | Meaning |
+|---|---|
+| `lex_create(k1, b)` / `lex_free(index)` | |
+| `lex_add(index, text, len)` | returns the document id, or -1 if the bytes are not UTF-8 |
+| `lex_search(index, query, len, k, ids, scores)` | best first; documents scoring 0 are not returned |
+| `lex_size(index)`, `lex_count_tokens(text, len)` | |
