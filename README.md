@@ -296,3 +296,46 @@ Nanoseconds per distance, best of five runs, timed inside the library.
 
 Whole searches with each kernel (best of three alternating rounds): exact scan 537, 1,498 and 1,797
 queries per second for scalar, AVX2 and assembly; graph search at `ef = 40` 7,939, 14,368 and 16,771.
+
+### The server
+
+20,000 documents, loaded and lexically indexed in 0.15 seconds.
+
+| Check | Result |
+|---|---|
+| Ranked lists identical, Go server against Python library | 4,500 of 4,500 |
+| Embeddings bit-identical, Go against Python | 2,000 of 2,000 |
+| Ranked lists identical, through the TypeScript client | 900 of 900 |
+
+Latency inside the server, computed by `sql/query_log.sql` from the query log (1,500 queries per mode):
+
+| Mode | Median | 95th | 99th | Queries with no result |
+|---|---|---|---|---|
+| Dense | 0.107 ms | 0.197 ms | 0.237 ms | 33% (the identifier queries) |
+| Lexical | 0.016 ms | 0.065 ms | 0.082 ms | 0% |
+| Hybrid | 0.126 ms | 0.246 ms | 0.295 ms | 0% |
+
+Over HTTP from a Python client on the same two cores: 2,841 hybrid requests per second with one connection
+(median 0.36 ms), 3,890 with four, 3,450 with sixteen (99th percentile 15.9 ms).
+
+## What did not work
+
+* **The first corpus made hybrid search look useless.** Paraphrase queries shared no words at all with
+  their document. Dense recall was 0.46 and hybrid 0.09, because every BM25 result was wrong by
+  construction. Real paraphrases keep some words, so queries now keep each word with probability 0.3; the
+  zero-overlap case is still measured and reported (finding 3) rather than dropped.
+* **The first corpus was also ambiguous.** With 80 concepts per topic and four-concept queries, many
+  documents matched a query equally well and no method could score high. Topics now have 200 concepts and
+  queries use six.
+* **A test asserted that dense beats BM25 on a model trained on 8,000 pairs, and failed** (0.58 against
+  0.72). That was the model, not the test data: finding 4. The test fixture now trains on 20,000 pairs.
+* **NumPy and Go disagreed in the last bit of an embedding** until both were made to sum in the same order.
+* **The Go server returned `null` for the tokens of an empty string** where Python returned an empty list.
+  A property test over arbitrary strings found it on the empty string.
+* **A Rust test claimed the second occurrence of a term adds more score than the next six together.** It
+  does not (0.375 against 0.538); the test now compares per occurrence.
+* **Assembly did not beat the compiler** (finding 7). It stays in the repository because the comparison is
+  the result, and because reading it shows what the intrinsics compile to.
+* **Throughput does not scale with connections.** Four connections give 1.4 times one, and sixteen give
+  less than four. The load generator is Python threads on the same two cores as the server, so this says
+  more about the test setup than the server.
