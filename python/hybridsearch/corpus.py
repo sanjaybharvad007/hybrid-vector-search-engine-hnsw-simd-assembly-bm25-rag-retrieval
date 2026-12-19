@@ -46,3 +46,35 @@ def generate(n_docs: int = 20000, n_concepts: int = 3000, synonyms: int = 4, n_t
         doc_concepts_out.append(chosen)
         identifiers.append(identifier)
     return {"docs": docs, "doc_concepts": doc_concepts_out, "identifiers": identifiers, "surface": surface, "synonyms": synonyms}
+
+
+def paraphrase(corpus: dict, doc: int, rng, n_concepts: int = 6, keep: float = 0.3) -> str:
+    """Some of the document's concepts. Each keeps the document's own word with probability `keep` and is
+    otherwise written with a synonym the document did not use."""
+    picks = rng.choice(len(corpus["doc_concepts"][doc]), size=n_concepts, replace=False)
+    out = []
+    for i in picks:
+        concept, used = corpus["doc_concepts"][doc][int(i)]
+        if rng.random() < keep:
+            out.append(corpus["surface"][concept][used])
+        else:
+            out.append(corpus["surface"][concept][int(rng.choice([s for s in range(corpus["synonyms"]) if s != used]))])
+    return " ".join(out)
+
+
+def queries(corpus: dict, docs, kind: str, seed: int = 0) -> list:
+    """[(query text, relevant doc id)] of one kind for the given documents."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for d in docs:
+        d = int(d)
+        if kind == "paraphrase":
+            text = paraphrase(corpus, d, rng)
+        elif kind == "keyword":
+            text = corpus["identifiers"][d]
+        elif kind == "mixed":
+            text = paraphrase(corpus, d, rng, 3) + " " + corpus["identifiers"][d]
+        else:
+            raise ValueError(f"unknown query kind {kind!r}")
+        out.append((text, d))
+    return out
