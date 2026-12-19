@@ -1,0 +1,69 @@
+{
+ "documents": 20000,
+ "kernel": "avx2",
+ "startup_seconds": 0.15258979500003989,
+ "agreement_go_vs_python": {
+  "queries": 4500,
+  "identical_result_lists": 4500
+ },
+ "embedding_agreement": {
+  "texts": 2000,
+  "bit_identical": 2000
+ },
+ "latency_from_query_log": [
+  {
+   "mode": "dense",
+   "queries": 1500,
+   "p50_ms": 0.107,
+   "p95_ms": 0.197,
+   "p99_ms": 0.237,
+   "mean_results": 6.67,
+   "empty_share": 0.3333
+  },
+  {
+   "mode": "hybrid",
+   "queries": 1500,
+   "p50_ms": 0.126,
+   "p95_ms": 0.246,
+   "p99_ms": 0.295,
+   "mean_results": 7.0,
+   "empty_share": 0.0
+  },
+  {
+   "mode": "lexical",
+   "queries": 1500,
+   "p50_ms": 0.016,
+   "p95_ms": 0.065,
+   "p99_ms": 0.082,
+   "mean_results": 7.0,
+   "empty_share": 0.0
+  }
+ ],
+ "throughput": [
+  {
+   "clients": 1,
+   "requests": 1500,
+   "requests_per_second": 2841.1969235292822,
+   "p50_ms": 0.3602619999583112,
+   "p99_ms": 0.6587720600282408
+  },
+  {
+   "clients": 4,
+   "requests": 1500,
+   "requests_per_second": 3890.1299296653297,
+   "p50_ms": 0.7499034999796095,
+   "p99_ms": 3.8273532400296517
+  },
+  {
+   "clients": 16,
+   "requests": 1500,
+   "requests_per_second": 3450.4761553580556,
+   "p50_ms": 3.5545470000784007,
+   "p99_ms": 15.915891039953749
+  }
+ ],
+ "agreement_typescript_vs_python": {
+  "queries": 900,
+  "identical_result_lists": 900
+ }
+}
