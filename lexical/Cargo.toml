@@ -1,0 +1,12 @@
+[package]
+name = "lexical"
+version = "1.0.0"
+edition = "2021"
+description = "BM25 inverted index with a C interface"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
