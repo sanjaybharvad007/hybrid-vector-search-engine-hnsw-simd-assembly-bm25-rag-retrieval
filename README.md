@@ -1,3 +1,37 @@
 # Hybrid Vector Search Engine for RAG Retrieval: HNSW in C++ with AVX2 and Hand-Written Assembly Kernels, BM25 in Rust, Go Server, Trained Embeddings
 
-Work in progress.
+The retrieval half of a retrieval-augmented generation (RAG) system, built from the metal up in eight
+languages, each doing the job it is suited to:
+
+| Layer | Language | What it is |
+|---|---|---|
+| Distance kernel | x86-64 assembly (NASM) | squared distance with AVX2 and FMA, written by hand |
+| Vector index | C++17 | HNSW graph, exact scan, save and load, behind a C interface |
+| Lexical index | Rust | BM25 inverted index, behind a C interface |
+| Server | Go | links both native libraries through cgo; dense, lexical and hybrid search over HTTP |
+| Model and evaluation | Python (PyTorch, NumPy) | trains the embedding model, binds both libraries with ctypes, measures everything |
+| Client | TypeScript | typed client with timeout and retries |
+| Analysis | SQL (DuckDB) | latency percentiles from the server's query log |
+| Build | Make and Bash | one entry point for six toolchains |
+
+The question it answers with measurements: **when does vector search beat keyword search, when does it lose,
+and does combining them help?** The corpus is synthetic and built so that the answer is checkable: every
+query was made from one known document, so relevance is exact.
+
+Every number below was measured by running the code in this repository. What could **not** be run where
+this was built is listed under [What was not run](#what-was-not-run); the short version is Docker, GitHub
+Actions, and anything on a Mac or an ARM processor.
+
+## Results in one table
+
+| Question | Measured answer |
+|---|---|
+| Does vector search find a paraphrased query? | Recall@10 of 0.82, against 0.62 for BM25, on 2,000 queries for documents held out of training (three corpora of 20,000 documents). |
+| Does it find an exact identifier, like a part number? | Never: recall 0.00. The identifier is not in the model's vocabulary. BM25: 1.00. |
+| Does hybrid search fix that? | Yes for identifiers (1.00). On paraphrases it matches dense (0.83). On mixed queries it reaches 0.93, where BM25 alone gets 1.00. |
+| Is hybrid always at least as good as its best half? | No. With zero word overlap dense gets 0.57 and hybrid 0.34; with a well-trained model dense gets 0.97 and hybrid 0.93. Fusion averages a good ranking with a bad one. |
+| How much does the graph index save? | At recall 0.92 it compares the query with 868 of 50,000 vectors and answers 16,400 queries per second on one thread, 9 times the exact scan. |
+| How much does SIMD save? | 6.0 times at 64 dimensions (5.2 ns against 31.3 ns per distance). Only 1.7 times at 1,536 dimensions, where memory is the limit. |
+| Is hand-written assembly faster than compiler intrinsics? | No. 5.4 ns against 5.2 ns at 64 dimensions, and within run-to-run noise at every size. |
+| Do the Go server and the Python library agree? | On all 4,500 queries tried, document for document. Embeddings computed in Go and Python are bit-identical on 2,000 texts. The TypeScript client agreed on 900 of 900. |
+| How fast is a query on the server? | Median 0.13 ms and 99th percentile 0.30 ms for hybrid search inside the server; 0.36 ms seen by a client over HTTP. |
