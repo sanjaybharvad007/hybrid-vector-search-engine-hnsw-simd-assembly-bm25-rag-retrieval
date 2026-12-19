@@ -43,3 +43,25 @@ hybrid. 400 for an empty query, an unknown mode or a value out of range.
 
 `POST /v1/embed` `{"text": "..."}` returns `{"vector": [...], "known_tokens": n, "tokens": [...]}`.
 `GET /health`, `GET /metrics`.
+
+## Bundle directory
+
+| File | Content |
+|---|---|
+| `docs.ndjson` | one `{"id": n, "text": "..."}` per line, ids 0, 1, 2, ... in order |
+| `vocab.txt` | one word per line; line i is row i of the matrix |
+| `embeddings.f32` | words x dim little-endian float32, row by row |
+| `embedder.json` | `{"dim": 64, "words": 11839}` |
+| `hnsw.idx` | see below |
+| `bundle.json` | sizes, parameters, timings, ids of held-out documents |
+
+## Index file (`hnsw.idx`)
+
+Little-endian. 8 bytes `VSHNSW01`; six int32: dim, m, ef_construction, n, entry point, top level; n x dim
+float32; then for each node: int32 level, and for each layer 0..level an int32 count followed by that many
+int32 neighbour ids.
+
+## Query log
+
+One JSON object per line: `ts` (milliseconds), `mode`, `k`, `ef`, `took_us`, `results` (ids), `query_tokens`.
+The query text is not logged.
