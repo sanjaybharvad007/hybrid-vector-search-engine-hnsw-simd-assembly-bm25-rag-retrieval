@@ -76,3 +76,26 @@ def test_wrong_dimension_is_an_error_not_a_crash():
         index.search(np.zeros(9, np.float32))
     with pytest.raises(ValueError):
         native.VectorIndex(0)
+
+
+def test_bm25_ranks_and_scores():
+    index = native.LexicalIndex()
+    for doc in ["the quick brown fox", "the lazy dog sleeps", "quick quick quick fox jumps over the lazy dog", "part number ZX-4821 in stock"]:
+        index.add(doc)
+    ids, scores = index.search("quick fox", 10)
+    assert ids.tolist() == [0, 2] and scores[0] > scores[1] > 0
+    assert index.search("zx-4821", 5)[0].tolist() == [3]
+    assert len(index.search("zebra", 5)[0]) == 0 and len(index) == 4
+
+
+@settings(max_examples=300, deadline=None)
+@given(st.text(max_size=60))
+def test_python_and_rust_tokenizers_count_the_same(text):
+    """Arbitrary Unicode, including characters whose lower-case form is ASCII-looking in other languages."""
+    assert native.count_tokens(text) == len(tokenize(text))
+
+
+def test_tokenizer_examples():
+    assert tokenize("Hello, World! ZX-4821 a_b") == ["hello", "world", "zx", "4821", "a", "b"]
+    assert tokenize("naïve café 日本語 x") == ["na", "ve", "caf", "x"]
+    assert tokenize("İstanbul K") == ["stanbul", "k"]                    # only ASCII letters are folded; U+0130 is a separator
