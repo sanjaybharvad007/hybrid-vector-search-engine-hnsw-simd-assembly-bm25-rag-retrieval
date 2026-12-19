@@ -35,3 +35,38 @@ Actions, and anything on a Mac or an ARM processor.
 | Is hand-written assembly faster than compiler intrinsics? | No. 5.4 ns against 5.2 ns at 64 dimensions, and within run-to-run noise at every size. |
 | Do the Go server and the Python library agree? | On all 4,500 queries tried, document for document. Embeddings computed in Go and Python are bit-identical on 2,000 texts. The TypeScript client agreed on 900 of 900. |
 | How fast is a query on the server? | Median 0.13 ms and 99th percentile 0.30 ms for hybrid search inside the server; 0.36 ms seen by a client over HTTP. |
+
+## Contents
+
+1. [Architecture](#architecture)
+2. [Technologies](#technologies)
+3. [Quick start](#quick-start)
+4. [How each part works](#how-each-part-works)
+5. [Findings](#findings)
+6. [Results](#results)
+7. [What did not work](#what-did-not-work)
+8. [Limitations](#limitations)
+9. [What was not run](#what-was-not-run)
+10. [Reproducing](#reproducing)
+11. [Repository layout](#repository-layout)
+12. [Testing](#testing)
+13. [References](#references)
+
+## Architecture
+
+```
+                        build time (Python)                                  query time (Go)
+
+  documents ──► train embedding model (PyTorch) ──► vocab.txt + embeddings.f32 ──┐
+       │                                                                         ▼
+       ├──► embed documents ──► C++ HNSW index ──► hnsw.idx ──────────►  searchd  ◄── HTTP ── TypeScript client
+       │                        (assembly / AVX2 kernel)                 │  │  │
+       └──► docs.ndjson ─────────────────────────────────────────────────┘  │  └─► query log (NDJSON) ──► SQL
+                                                                            │
+                                    Go embeds the query itself, then calls:  ├─► libvsearch (C++)   dense
+                                                                            ├─► liblexical (Rust)  BM25
+                                                                            └─► reciprocal rank fusion
+```
+
+The server never runs an ML framework. The embedding model is the mean of learned word vectors, so it
+exports as a word list and a matrix, and Go computes query embeddings from those two files.
