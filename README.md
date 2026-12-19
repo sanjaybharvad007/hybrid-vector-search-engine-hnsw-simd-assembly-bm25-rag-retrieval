@@ -70,3 +70,63 @@ Actions, and anything on a Mac or an ARM processor.
 
 The server never runs an ML framework. The embedding model is the mean of learned word vectors, so it
 exports as a word list and a matrix, and Go computes query embeddings from those two files.
+
+## Technologies
+
+Run and tested here:
+
+| Technology | Role |
+|---|---|
+| C++17 (g++) | HNSW index and exact search |
+| x86-64 assembly (NASM) | the AVX2 + FMA distance kernel |
+| AVX2 / FMA intrinsics | the same kernel through the compiler, for comparison |
+| Rust (cargo, standard library only) | BM25 index as a `cdylib` |
+| C ABI / FFI | one interface used from Python (ctypes) and Go (cgo) |
+| Go (`net/http`, cgo) | the search server |
+| Python 3 | training, bindings, evaluation, experiments |
+| PyTorch | contrastive training of the embedding model |
+| NumPy | vectors and ground truth |
+| TypeScript on Node.js 22 | client, run directly by Node; type-checked with `tsc` |
+| SQL on DuckDB | query-log analysis |
+| NDJSON | documents and the query log |
+| Prometheus text format | the server's `/metrics` |
+| pytest + Hypothesis | 29 Python tests, including property tests across languages |
+| Go `testing` with the race detector, `cargo test`, `node:test`, a C++ test program | 10 + 8 + 6 + 8 tests |
+| Make, Bash | build and demo |
+| Matplotlib | figures |
+
+Written but not run: Docker, GitHub Actions.
+
+## Quick start
+
+Needs g++, nasm, Rust, Go, Python 3.10+ and (for the client) Node 22.18+.
+
+```bash
+pip install -r requirements.txt
+make build            # C++ and assembly, Rust, Go
+make test             # every test suite in every language
+bash scripts/demo.sh  # train a model on 20,000 documents, start the server, run three searches
+```
+
+```bash
+curl -s localhost:8080/v1/search -d '{"query": "pke336910x0", "mode": "hybrid", "k": 3}'
+```
+
+```python
+from hybridsearch import bundle, native, retrieval
+built = bundle.build("artifacts/bundle", n_docs=20000)
+lexical = native.LexicalIndex()
+for doc in built["corpus"]["docs"]:
+    lexical.add(doc)
+search = retrieval.Retriever(built["model"], built["index"], lexical)
+search.search("some query words", mode="hybrid", k=10)
+```
+
+```ts
+import { SearchClient } from "./sdk/typescript/src/index.ts";
+const client = new SearchClient({ baseUrl: "http://localhost:8080" });
+const { results } = await client.search("some query words", { mode: "hybrid", k: 10 });
+```
+
+**On a Mac with Apple Silicon** the assembly and AVX2 kernels cannot run; the Makefile detects the
+processor and builds the library with the scalar kernel only. That path was written but not tested.
