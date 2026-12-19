@@ -63,3 +63,28 @@ def test_bad_requests_are_400(server):
         with pytest.raises(urllib.error.HTTPError) as error:
             post(server["url"], "/v1/search", body)
         assert error.value.code == 400
+
+
+def test_typescript_unit_tests(node):
+    out = subprocess.run([node, "--test", "test/client.test.ts"], cwd=ROOT / "sdk" / "typescript", capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0 and "# pass 6" in out.stdout and "# fail 0" in out.stdout, out.stdout[-1500:]
+
+
+def test_typescript_client_gets_the_same_results(node, server, bundle, retriever, tmp_path):
+    queries = [{"query": q, "mode": mode} for q, _ in sample_queries(bundle, 15) for mode in ("dense", "lexical", "hybrid")]
+    (tmp_path / "queries.json").write_text(json.dumps(queries))
+    out = subprocess.run([node, "test/e2e.ts", server["url"], str(tmp_path / "queries.json")], cwd=ROOT / "sdk" / "typescript", capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-1500:]
+    got = json.loads(out.stdout)
+    assert got["health"]["documents"] == 4000 and got["rejected"] == "400"
+    assert got["results"] == [retriever.search(q["query"], q["mode"], 10, 64) for q in queries]
+
+
+def test_query_log_is_analysed_with_sql(server, bundle):
+    for query, _ in sample_queries(bundle, 10):
+        post(server["url"], "/v1/search", {"query": query, "mode": "hybrid"})
+    sql = (ROOT / "sql" / "query_log.sql").read_text().replace("{log}", str(server["log"]))
+    rows = {r[0]: r for r in duckdb.connect().execute(sql).fetchall()}
+    assert "hybrid" in rows and rows["hybrid"][1] >= 30
+    mode, queries, p50, p95, p99, mean_results, empty_share = rows["hybrid"]
+    assert 0 < p50 <= p95 <= p99 and 0 < mean_results <= 10 and 0 <= empty_share <= 1
