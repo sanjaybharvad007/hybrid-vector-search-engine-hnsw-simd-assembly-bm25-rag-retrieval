@@ -1,0 +1,10 @@
+[project]
+name = "hybridsearch"
+version = "1.0.0"
+description = "Hybrid retrieval: C++ HNSW with SIMD and assembly kernels, Rust BM25, Go server, Python training and evaluation, TypeScript client"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["python"]
