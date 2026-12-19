@@ -98,3 +98,38 @@ def ann():
             native.set_kernel(default)
             print(out["exact"], flush=True)
     save("ann", out)
+
+
+def quality():
+    """Which retrieval method finds the document, by kind of query. Queries are for documents held out of training."""
+    out = {"seeds": [], "overlap_sweep": [], "training_sweep": []}
+    for seed in (0, 1, 2):
+        built = bundle_mod.build(tempfile.mkdtemp(), 20_000, seed=seed, log=lambda s: None)
+        corpus, held = built["corpus"], built["meta"]["held_out"]
+        r = retrieval.Retriever(built["model"], built["index"], _lexical(corpus["docs"]))
+        row = {"seed": seed, "docs": 20_000, "queries_per_kind": len(held), "vocabulary": len(built["model"].vocab)}
+        for kind in ("paraphrase", "keyword", "mixed"):
+            labelled = corpus_mod.queries(corpus, held, kind, seed + 10)
+            row[kind] = {mode: retrieval.evaluate(lambda q: r.search(q, mode), labelled) for mode in ("dense", "lexical", "hybrid")}
+        out["seeds"].append(row)
+        print(seed, {k: {m: round(v["recall@10"], 3) for m, v in row[k].items()} for k in ("paraphrase", "keyword", "mixed")}, flush=True)
+        if seed == 0:
+            rng = np.random.default_rng(5)
+            for keep in (0.0, 0.15, 0.3, 0.5, 0.8):            # how much of the document's own wording the query keeps
+                labelled = [(corpus_mod.paraphrase(corpus, d, rng, keep=keep), d) for d in held[:1000]]
+                out["overlap_sweep"].append({"words_kept": keep, **{mode: retrieval.evaluate(lambda q: r.search(q, mode), labelled)["recall@10"] for mode in ("dense", "lexical", "hybrid")}})
+                print(out["overlap_sweep"][-1], flush=True)
+            train_docs = [i for i in range(20_000) if i not in set(held)]
+            labelled = corpus_mod.queries(corpus, held[:1000], "paraphrase", 10)
+            for n_pairs in (1000, 3000, 10_000, 20_000, 50_000):  # how much training the embedding model needs
+                picks = np.random.default_rng(1).choice(train_docs, size=n_pairs)
+                pairs = [(q, corpus["docs"][d]) for q, d in corpus_mod.queries(corpus, picks, "paraphrase", 2)]
+                model = embed.train(pairs, embed.build_vocab(corpus["docs"] + [q for q, _ in pairs]), epochs=6)
+                index = native.VectorIndex(model.dim)
+                index.add(model.embed_many(corpus["docs"]))
+                rr = retrieval.Retriever(model, index, r.lexical)
+                out["training_sweep"].append({"pairs": n_pairs, "dense": retrieval.evaluate(lambda q: rr.search(q, "dense"), labelled)["recall@10"],
+                                              "hybrid": retrieval.evaluate(lambda q: rr.search(q, "hybrid"), labelled)["recall@10"],
+                                              "lexical": retrieval.evaluate(lambda q: rr.search(q, "lexical"), labelled)["recall@10"]})
+                print(out["training_sweep"][-1], flush=True)
+    save("quality", out)
