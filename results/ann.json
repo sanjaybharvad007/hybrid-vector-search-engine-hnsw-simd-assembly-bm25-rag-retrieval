@@ -1,0 +1,80 @@
+{
+ "vectors": 50000,
+ "dim": 64,
+ "queries": 1000,
+ "ef_sweep": [
+  {
+   "ef": 10,
+   "recall@10": 0.7181,
+   "queries_per_second": 38650.15119917925,
+   "distances_per_query": 407.174
+  },
+  {
+   "ef": 20,
+   "recall@10": 0.8434,
+   "queries_per_second": 25860.466954140596,
+   "distances_per_query": 578.011
+  },
+  {
+   "ef": 40,
+   "recall@10": 0.9209,
+   "queries_per_second": 16430.781979020827,
+   "distances_per_query": 868.252
+  },
+  {
+   "ef": 80,
+   "recall@10": 0.9652,
+   "queries_per_second": 10135.593359835133,
+   "distances_per_query": 1356.494
+  },
+  {
+   "ef": 160,
+   "recall@10": 0.9864,
+   "queries_per_second": 5912.432825745665,
+   "distances_per_query": 2228.262
+  },
+  {
+   "ef": 320,
+   "recall@10": 0.9959,
+   "queries_per_second": 3207.209128758927,
+   "distances_per_query": 3917.217
+  }
+ ],
+ "m_sweep": [
+  {
+   "m": 8,
+   "build_seconds": 6.373251093000022,
+   "bytes_per_vector": 342.46744,
+   "link_bytes_per_vector": 86.46744000000001,
+   "recall_at_ef_40": 0.7944
+  },
+  {
+   "m": 16,
+   "build_seconds": 10.091976038999974,
+   "bytes_per_vector": 392.91168,
+   "link_bytes_per_vector": 136.91168,
+   "recall_at_ef_40": 0.9209
+  },
+  {
+   "m": 32,
+   "build_seconds": 17.11661991899996,
+   "bytes_per_vector": 495.23112,
+   "link_bytes_per_vector": 239.23111999999998,
+   "recall_at_ef_40": 0.9636
+  }
+ ],
+ "exact": {
+  "scalar": {
+   "queries_per_second": 536.8361427823615,
+   "graph_queries_per_second_ef_40": 7939.3894938184985
+  },
+  "avx2": {
+   "queries_per_second": 1498.0193622416805,
+   "graph_queries_per_second_ef_40": 14368.498182737603
+  },
+  "asm": {
+   "queries_per_second": 1796.8752361206994,
+   "graph_queries_per_second_ef_40": 16771.210285538316
+  }
+ }
+}
