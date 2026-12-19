@@ -254,3 +254,45 @@ Paraphrase queries by how much the embedding model was trained (BM25 is 0.615 th
 | 10,000 | 0.608 | 0.736 |
 | 20,000 | 0.838 | 0.838 |
 | 50,000 | 0.972 | 0.928 |
+
+### Vector index
+
+50,000 document embeddings, 64 dimensions, 1,000 queries, one thread, `M = 16`.
+
+| ef | Recall@10 | Queries per second | Distances per query |
+|---|---|---|---|
+| 10 | 0.718 | 38,650 | 407 |
+| 20 | 0.843 | 25,860 | 578 |
+| 40 | 0.921 | 16,431 | 868 |
+| 80 | 0.965 | 10,136 | 1,356 |
+| 160 | 0.986 | 5,912 | 2,228 |
+| 320 | 0.996 | 3,207 | 3,917 |
+| exact scan | 1.000 | 1,797 | 50,000 |
+
+![Recall against speed](results/figures/recall_vs_speed.png)
+
+| M | Build time | Link memory per vector | Recall@10 at ef 40 |
+|---|---|---|---|
+| 8 | 6.4 s | 86 bytes | 0.794 |
+| 16 | 10.1 s | 137 bytes | 0.921 |
+| 32 | 17.1 s | 239 bytes | 0.964 |
+
+The vectors themselves take 256 bytes each.
+
+### Distance kernels
+
+Nanoseconds per distance, best of five runs, timed inside the library.
+
+| Dimensions | Scalar | AVX2 intrinsics | Assembly | Speed-up |
+|---|---|---|---|---|
+| 16 | 7.6 | 2.3 | 2.4 | 3.3x |
+| 64 | 31.3 | 5.2 | 5.4 | 6.0x |
+| 128 | 56.5 | 9.3 | 8.8 | 6.1x |
+| 384 | 359.6 | 153.3 | 151.9 | 2.3x |
+| 768 | 619.2 | 318.2 | 320.0 | 1.9x |
+| 1,536 | 1,075.2 | 630.8 | 630.3 | 1.7x |
+
+![Kernels](results/figures/kernels.png)
+
+Whole searches with each kernel (best of three alternating rounds): exact scan 537, 1,498 and 1,797
+queries per second for scalar, AVX2 and assembly; graph search at `ef = 40` 7,939, 14,368 and 16,771.
