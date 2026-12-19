@@ -339,3 +339,44 @@ Over HTTP from a Python client on the same two cores: 2,841 hybrid requests per 
 * **Throughput does not scale with connections.** Four connections give 1.4 times one, and sixteen give
   less than four. The load generator is Python threads on the same two cores as the server, so this says
   more about the test setup than the server.
+
+## Limitations
+
+* The corpus is synthetic. It isolates one mechanism (synonyms against identifiers) cleanly, which real text
+  never does; the absolute recall numbers mean nothing outside it. The direction of each finding is what
+  carries over, and each is consistent with published results on real benchmarks (see references).
+* The embedding model is a bag of words. It has no word order, no subwords and a fixed vocabulary. A
+  transformer encoder with subword tokens would represent an unseen identifier somehow, though usually poorly.
+* The index is built once and never deleted from. There is no incremental persistence, no filtering by
+  metadata, no quantisation; vectors are full float32.
+* Index building is single-threaded.
+* One process, one machine. No sharding, no replication.
+* Fusion uses fixed, equal weights. Finding 3 is an argument for weighting the lists or learning to route
+  queries; neither is implemented.
+* Benchmarks ran on two shared cores with noise of about 15% between runs. Differences smaller than that
+  (assembly against intrinsics) are not resolved.
+* The 384-dimension-and-up kernel numbers measure a benchmark whose data exceeds the cache; a search over a
+  small index at those dimensions would see a larger SIMD gain.
+* The server has no authentication, no TLS and no rate limiting.
+
+## What was not run
+
+* `Dockerfile` and `.github/workflows/ci.yml`: written, never executed (no Docker daemon, no GitHub).
+* **macOS and ARM.** The Makefile has branches for `.dylib`, Mach-O assembly and a scalar-only build on
+  non-x86 processors. None of them was exercised. If the build fails on a Mac, that is where to look.
+* `npm install` in `sdk/typescript`. The type check used a TypeScript 7.0 compiler installed elsewhere on
+  the machine; the tests need no packages.
+* A real text corpus and a real embedding model.
+
+Everything else was run, including `scripts/demo.sh`.
+
+## Reproducing
+
+```bash
+make build
+python experiments/run_all.py     # about 3 minutes on two cores; writes results/*.json
+python scripts/report.py          # figures and results/summary.md
+```
+
+Single experiments: `python experiments/run_all.py kernels|ann|quality|server`. Quality and agreement
+results are deterministic given the seeds; all timings depend on the machine.
