@@ -80,3 +80,39 @@ class VectorIndex:
         if not handle:
             raise OSError(f"{path} is missing or not a valid index file")
         return cls(0, _handle=handle)
+
+    def save(self, path):
+        if _vs.vs_save(self._h, str(path).encode()) != 0:
+            raise OSError(f"could not write {path}")
+
+    def add(self, vectors) -> int:
+        v = np.ascontiguousarray(vectors, dtype=np.float32).reshape(-1, self.dim)
+        return _vs.vs_add(self._h, v.ctypes.data_as(_f32p), len(v))
+
+    def _query(self, q):
+        q = np.ascontiguousarray(q, dtype=np.float32)
+        if q.shape != (self.dim,):
+            raise ValueError(f"query must have {self.dim} dimensions")
+        return q
+
+    def search(self, query, k: int = 10, ef: int = 64):
+        """(ids, squared distances), closest first."""
+        q, ids, dist = self._query(query), np.empty(k, np.int32), np.empty(k, np.float32)
+        n = _vs.vs_search(self._h, q.ctypes.data_as(_f32p), k, ef, ids.ctypes.data_as(_i32p), dist.ctypes.data_as(_f32p))
+        return ids[:n], dist[:n]
+
+    def search_exact(self, query, k: int = 10):
+        q, ids, dist = self._query(query), np.empty(k, np.int32), np.empty(k, np.float32)
+        n = _vs.vs_search_exact(self._h, q.ctypes.data_as(_f32p), k, ids.ctypes.data_as(_i32p), dist.ctypes.data_as(_f32p))
+        return ids[:n], dist[:n]
+
+    def __len__(self):
+        return _vs.vs_size(self._h)
+
+    @property
+    def distance_count(self) -> int:
+        return _vs.vs_distance_count(self._h)
+
+    @property
+    def memory_bytes(self) -> int:
+        return _vs.vs_memory_bytes(self._h)
