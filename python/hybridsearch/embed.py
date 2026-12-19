@@ -37,3 +37,30 @@ class Embedder:
         if squares == 0.0:
             return np.zeros(self.dim, np.float32)
         return (np.array(mean) / squares ** 0.5).astype(np.float32)
+
+    def embed_many(self, texts) -> np.ndarray:
+        return np.stack([self.embed(t) for t in texts])
+
+    def known(self, text: str) -> int:
+        return sum(t in self.index for t in tokenize(text))
+
+    def save(self, directory):
+        d = pathlib.Path(directory)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "vocab.txt").write_text("\n".join(self.vocab) + "\n")
+        self.matrix.astype("<f4").tofile(d / "embeddings.f32")
+        (d / "embedder.json").write_text(json.dumps({"dim": self.dim, "words": len(self.vocab)}))
+
+    @classmethod
+    def load(cls, directory):
+        d = pathlib.Path(directory)
+        meta = json.loads((d / "embedder.json").read_text())
+        vocab = (d / "vocab.txt").read_text().split("\n")[:-1]
+        return cls(vocab, np.fromfile(d / "embeddings.f32", dtype="<f4").reshape(meta["words"], meta["dim"]))
+
+
+def build_vocab(texts, min_count: int = 2) -> list:
+    """Words seen at least min_count times. A token seen once (an identifier) gets no vector: there is nothing
+    to learn it from. This is the property that makes dense retrieval blind to exact identifiers."""
+    counts = Counter(t for text in texts for t in tokenize(text))
+    return sorted(w for w, c in counts.items() if c >= min_count)
