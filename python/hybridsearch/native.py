@@ -116,3 +116,48 @@ class VectorIndex:
     @property
     def memory_bytes(self) -> int:
         return _vs.vs_memory_bytes(self._h)
+
+    def __del__(self):
+        if getattr(self, "_h", None):
+            _vs.vs_free(self._h)
+            self._h = None
+
+
+_lex = _load("lexical")
+_lex.lex_create.restype = ctypes.c_void_p
+_lex.lex_create.argtypes = [ctypes.c_double, ctypes.c_double]
+_lex.lex_free.argtypes = [ctypes.c_void_p]
+_lex.lex_add.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+_lex.lex_size.argtypes = [ctypes.c_void_p]
+_lex.lex_search.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int, _i32p, ctypes.POINTER(ctypes.c_double)]
+_lex.lex_count_tokens.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
+
+
+def count_tokens(text: str) -> int:
+    data = text.encode("utf-8")
+    return _lex.lex_count_tokens(data, len(data))
+
+
+class LexicalIndex:
+    """The Rust BM25 inverted index."""
+
+    def __init__(self, k1: float = 1.2, b: float = 0.75):
+        self._h = _lex.lex_create(k1, b)
+
+    def add(self, text: str) -> int:
+        data = text.encode("utf-8")
+        return _lex.lex_add(self._h, data, len(data))
+
+    def search(self, query: str, k: int = 10):
+        """(ids, BM25 scores), best first."""
+        data, ids, scores = query.encode("utf-8"), np.empty(k, np.int32), np.empty(k, np.float64)
+        n = _lex.lex_search(self._h, data, len(data), k, ids.ctypes.data_as(_i32p), scores.ctypes.data_as(ctypes.POINTER(ctypes.c_double)))
+        return ids[:n], scores[:n]
+
+    def __len__(self):
+        return _lex.lex_size(self._h)
+
+    def __del__(self):
+        if getattr(self, "_h", None):
+            _lex.lex_free(self._h)
+            self._h = None
