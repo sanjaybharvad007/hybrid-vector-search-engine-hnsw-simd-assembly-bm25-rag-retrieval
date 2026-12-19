@@ -23,3 +23,23 @@ Distances are squared Euclidean. `distances` may be null.
 | `lex_add(index, text, len)` | returns the document id, or -1 if the bytes are not UTF-8 |
 | `lex_search(index, query, len, k, ids, scores)` | best first; documents scoring 0 are not returned |
 | `lex_size(index)`, `lex_count_tokens(text, len)` | |
+
+## HTTP (Go server)
+
+`POST /v1/search`
+
+```json
+{"query": "words", "mode": "hybrid", "k": 10, "ef": 64, "include_text": true}
+```
+
+`mode` is `dense`, `lexical` or `hybrid` (default). `k` 1 to 100 (default 10), `ef` 1 to 4096 (default 64).
+
+```json
+{"mode": "hybrid", "took_ms": 0.126, "results": [{"id": 17, "score": 0.0325, "text": "..."}]}
+```
+
+`score` is a squared distance for dense (smaller is better), a BM25 score for lexical and a fused score for
+hybrid. 400 for an empty query, an unknown mode or a value out of range.
+
+`POST /v1/embed` `{"text": "..."}` returns `{"vector": [...], "known_tokens": n, "tokens": [...]}`.
+`GET /health`, `GET /metrics`.
