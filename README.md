@@ -219,3 +219,38 @@ is the identifier. A *mixed* query is three paraphrased concepts and the identif
    queues and cache misses on the vectors.
 9. **Six languages returned the same answer.** The same 4,500 queries through Python-to-C++/Rust and through
    Go-to-C++/Rust gave identical ranked lists, and the TypeScript client received the same lists over HTTP.
+
+## Results
+
+### Retrieval quality
+
+Mean over three corpora (20,000 documents, 2,000 held-out queries of each kind). Recall@10, with mean
+reciprocal rank in brackets.
+
+| Query kind | Dense | Lexical (BM25) | Hybrid |
+|---|---|---|---|
+| Paraphrase | 0.823 (0.627) | 0.618 (0.510) | 0.829 (0.627) |
+| Identifier | 0.000 (0.000) | 1.000 (1.000) | 1.000 (1.000) |
+| Mixed | 0.397 (0.212) | 1.000 (0.957) | 0.933 (0.557) |
+
+![Retrieval quality](results/figures/retrieval_quality.png)
+
+Paraphrase queries by how many of the document's own words the query keeps (1,000 queries):
+
+| Words kept | Dense | Lexical | Hybrid |
+|---|---|---|---|
+| 0% | 0.565 | 0.000 | 0.335 |
+| 15% | 0.739 | 0.293 | 0.667 |
+| 30% | 0.807 | 0.640 | 0.843 |
+| 50% | 0.929 | 0.903 | 0.962 |
+| 80% | 0.994 | 0.995 | 0.997 |
+
+Paraphrase queries by how much the embedding model was trained (BM25 is 0.615 throughout):
+
+| Training pairs | Dense | Hybrid |
+|---|---|---|
+| 1,000 | 0.187 | 0.598 |
+| 3,000 | 0.258 | 0.619 |
+| 10,000 | 0.608 | 0.736 |
+| 20,000 | 0.838 | 0.838 |
+| 50,000 | 0.972 | 0.928 |
