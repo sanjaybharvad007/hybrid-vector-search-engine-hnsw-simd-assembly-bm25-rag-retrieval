@@ -133,3 +133,28 @@ def quality():
                                               "lexical": retrieval.evaluate(lambda q: rr.search(q, "lexical"), labelled)["recall@10"]})
                 print(out["training_sweep"][-1], flush=True)
     save("quality", out)
+
+
+def server():
+    """The Go server end to end: agreement with Python, latency by mode from the query log (SQL), throughput."""
+    binary = ROOT / "build" / "searchd"
+    if not binary.exists():
+        print("build/searchd not found; skipped")
+        return
+    tmp = pathlib.Path(tempfile.mkdtemp())
+    built = bundle_mod.build(tmp / "bundle", 20_000, log=lambda s: None)
+    corpus, held = built["corpus"], built["meta"]["held_out"]
+    r = retrieval.Retriever(built["model"], built["index"], _lexical(corpus["docs"]))
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    t0 = time.perf_counter()
+    proc = subprocess.Popen([str(binary), "-bundle", str(tmp / "bundle"), "-addr", f"127.0.0.1:{port}", "-log", str(tmp / "queries.ndjson")], stderr=subprocess.DEVNULL)
+    url = f"http://127.0.0.1:{port}"
+    while True:
+        try:
+            health = json.loads(urllib.request.urlopen(url + "/health", timeout=1).read())
+            break
+        except OSError:
+            time.sleep(0.02)
+    out = {"documents": health["documents"], "kernel": health["kernel"], "startup_seconds": time.perf_counter() - t0}
