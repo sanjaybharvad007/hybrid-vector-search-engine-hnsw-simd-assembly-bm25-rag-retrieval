@@ -22,3 +22,30 @@ One header per library (`vsearch.h`, `lexical.h`) is the contract. Python loads 
 cgo; neither needs generated code, and a third caller would need only the header. The cost is that
 ownership is manual: every `*_create` has a `*_free`, callers pass buffers with room for `k` results, and
 the libraries never keep a pointer the caller passed.
+
+## Thread safety
+
+Adding to an index is single-threaded. Searching is read-only on shared state and safe from any number of
+threads: the vector index keeps its "visited" marks in thread-local storage and its statistics in an atomic
+counter, and the BM25 search borrows the index immutably. Go's race detector and a four-thread C++ test
+both exercise this.
+
+## Why the query is embedded in Go
+
+Calling a Python model server for every query would add a network hop and a second process to keep alive.
+Because the model is a lookup and a mean, exporting it is two files. The price is a second implementation
+that must match the first exactly; the test compares 2,000 embeddings bit for bit, and the tokenizer on
+arbitrary strings.
+
+## What fusion assumes
+
+Reciprocal rank fusion assumes each list is roughly equally likely to have the right answer near the top.
+The experiments show both sides of that: it rescues identifier queries completely, and it drags down a
+strong dense ranking when BM25 has nothing but confident mistakes. A production system would weight the
+lists by query type or by each retriever's score margin.
+
+## Reproducibility
+
+Index construction is deterministic given the seed and the insertion order, so the Go server (which loads
+the index file Python wrote) and Python (which holds the index in memory) search the same graph. That is
+what makes "identical ranked lists" a meaningful test rather than a lucky one.
