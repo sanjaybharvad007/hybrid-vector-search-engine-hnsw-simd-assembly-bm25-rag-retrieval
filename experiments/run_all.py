@@ -158,3 +158,61 @@ def server():
         except OSError:
             time.sleep(0.02)
     out = {"documents": health["documents"], "kernel": health["kernel"], "startup_seconds": time.perf_counter() - t0}
+
+    def post(path, body):
+        request = urllib.request.Request(url + path, data=json.dumps(body).encode(), headers={"content-type": "application/json"})
+        return json.loads(urllib.request.urlopen(request, timeout=10).read())
+
+    queries = [(q, mode) for kind in ("paraphrase", "keyword", "mixed") for q, _ in corpus_mod.queries(corpus, held[:500], kind, 4) for mode in ("dense", "lexical", "hybrid")]
+    same = sum([x["id"] for x in post("/v1/search", {"query": q, "mode": mode, "include_text": False})["results"]] == r.search(q, mode) for q, mode in queries)
+    out["agreement_go_vs_python"] = {"queries": len(queries), "identical_result_lists": int(same)}
+    texts = corpus["docs"][:2000]
+    out["embedding_agreement"] = {"texts": len(texts), "bit_identical": int(sum(np.array_equal(np.array(post("/v1/embed", {"text": t})["vector"], dtype=np.float32), built["model"].embed(t)) for t in texts))}
+    print(out, flush=True)
+
+    sql = (ROOT / "sql" / "query_log.sql").read_text().replace("{log}", str(tmp / "queries.ndjson"))
+    out["latency_from_query_log"] = [dict(zip(("mode", "queries", "p50_ms", "p95_ms", "p99_ms", "mean_results", "empty_share"), row)) for row in duckdb.connect().execute(sql).fetchall()]
+    print(out["latency_from_query_log"], flush=True)
+
+    out["throughput"] = []
+    hybrid = [q for q, mode in queries if mode == "hybrid"]
+    for clients in (1, 4, 16):
+        latencies, lock = [], threading.Lock()
+
+        def worker(part):
+            mine = []
+            for q in part:
+                t = time.perf_counter()
+                post("/v1/search", {"query": q, "mode": "hybrid", "include_text": False})
+                mine.append(time.perf_counter() - t)
+            with lock:
+                latencies.extend(mine)
+        threads = [threading.Thread(target=worker, args=(hybrid[i::clients],)) for i in range(clients)]
+        t0 = time.perf_counter()
+        [t.start() for t in threads], [t.join() for t in threads]
+        elapsed = time.perf_counter() - t0
+        ms = 1000 * np.array(latencies)
+        out["throughput"].append({"clients": clients, "requests": len(ms), "requests_per_second": len(ms) / elapsed, "p50_ms": float(np.percentile(ms, 50)), "p99_ms": float(np.percentile(ms, 99))})
+        print(out["throughput"][-1], flush=True)
+
+    node = shutil.which("node")
+    if node:
+        sample = [{"query": q, "mode": mode} for q, mode in queries[:900]]
+        (tmp / "queries.json").write_text(json.dumps(sample))
+        got = json.loads(subprocess.run([node, "test/e2e.ts", url, str(tmp / "queries.json")], cwd=ROOT / "sdk" / "typescript", capture_output=True, text=True, check=True).stdout)
+        out["agreement_typescript_vs_python"] = {"queries": len(sample), "identical_result_lists": int(sum(g == r.search(s["query"], s["mode"]) for g, s in zip(got["results"], sample)))}
+        print(out["agreement_typescript_vs_python"], flush=True)
+    proc.send_signal(signal.SIGTERM)
+    proc.wait(10)
+    shutil.rmtree(tmp)
+    save("server", out)
+
+
+EXPERIMENTS = {"kernels": kernels, "ann": ann, "quality": quality, "server": server}
+
+if __name__ == "__main__":
+    for name in sys.argv[1:] or list(EXPERIMENTS):
+        t0 = time.time()
+        print(f"== {name}", flush=True)
+        EXPERIMENTS[name]()
+        print(f"   {time.time() - t0:.0f} s", flush=True)
