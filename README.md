@@ -130,3 +130,39 @@ const { results } = await client.search("some query words", { mode: "hybrid", k:
 
 **On a Mac with Apple Silicon** the assembly and AVX2 kernels cannot run; the Makefile detects the
 processor and builds the library with the scalar kernel only. That path was written but not tested.
+
+## How each part works
+
+### Distance kernels (`native/kernels.asm`, `native/kernels.cpp`)
+
+Search time is dominated by one operation, the squared distance between two float arrays. There are three
+versions: a plain loop (compiled with auto-vectorisation switched off, so that it is an honest baseline),
+AVX2 intrinsics, and the same algorithm written directly in assembly. Both SIMD versions process 16 floats
+per iteration into two accumulators, because a fused multiply-add takes about four cycles and a single
+accumulator would make each one wait for the last. The kernel is chosen at run time from what the CPU
+supports, and a test checks that all three agree at 17 lengths that exercise the 16-wide loop, the 8-wide
+step and the one-at-a-time tail.
+
+### Vector index (`native/hnsw.cpp`)
+
+HNSW (Malkov and Yashunin): a layered graph where each vector links to nearby vectors. A search walks
+downhill from an entry point on the sparse top layers, then runs a best-first search on the bottom layer
+keeping the `ef` closest nodes seen. Neighbours are chosen with the paper's heuristic (skip a candidate
+that is closer to an already chosen neighbour than to the new point), which keeps links pointing in
+different directions. Searches are safe from many threads at once; "visited" marks are per thread.
+
+The saved file is validated on load: a wrong header, a truncated file or a neighbour id outside the index
+makes `vs_load` return null instead of producing a wild pointer later.
+
+### Lexical index (`lexical/src/lib.rs`)
+
+BM25 over an inverted index: term to list of (document, count). A query touches only the documents
+containing its terms. Scores follow the standard formula with `k1 = 1.2`, `b = 0.75`; a test checks one
+score against the formula worked by hand.
+
+### One tokenizer, three implementations
+
+Rust indexes text, Go embeds queries, Python trains the model. All three must split text identically or
+the same query means different things in different places. The rule is deliberately small: maximal runs of
+ASCII letters and digits, lower-cased; every other byte separates. Property tests feed arbitrary Unicode to
+all three and compare.
