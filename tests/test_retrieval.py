@@ -28,3 +28,33 @@ def test_query_kinds():
 
 def test_vocabulary_drops_words_seen_once():
     assert embed.build_vocab(["a b b", "c a"]) == ["a", "b"]
+
+
+def test_identifiers_are_out_of_vocabulary(bundle):
+    model, corpus = bundle["model"], bundle["corpus"]
+    assert all(ident not in model.index for ident in corpus["identifiers"][:200])
+    assert not model.embed(corpus["identifiers"][0]).any() and model.known(corpus["docs"][0]) == 12
+
+
+def test_embeddings_are_unit_length_and_synonyms_are_close(bundle):
+    model, surface = bundle["model"], bundle["corpus"]["surface"]
+    v = model.embed_many(bundle["corpus"]["docs"][:100])
+    assert np.allclose(np.linalg.norm(v, axis=1), 1.0, atol=1e-5)
+    known = [s for s in surface if all(w in model.index for w in s)][:300]
+    same = np.mean([float(model.embed(s[0]) @ model.embed(s[1])) for s in known])
+    different = np.mean([float(model.embed(known[i][0]) @ model.embed(known[i + 1][0])) for i in range(len(known) - 1)])
+    assert same > different + 0.2                                        # the model learned which words mean the same
+
+
+def test_embedder_save_load(bundle, tmp_path):
+    bundle["model"].save(tmp_path)
+    again = embed.Embedder.load(tmp_path)
+    text = bundle["corpus"]["docs"][5]
+    assert again.vocab == bundle["model"].vocab and np.array_equal(again.embed(text), bundle["model"].embed(text))
+
+
+def test_rrf_by_hand():
+    fused = retrieval.rrf([[7, 8, 9], [9, 7]], k=3)
+    assert [d for d, _ in fused] == [7, 9, 8]
+    assert fused[0][1] == pytest.approx(1 / 61 + 1 / 62) and fused[2][1] == pytest.approx(1 / 62)
+    assert [d for d, _ in retrieval.rrf([[5], [3]], k=2)] == [3, 5] and retrieval.rrf([], 5) == []
