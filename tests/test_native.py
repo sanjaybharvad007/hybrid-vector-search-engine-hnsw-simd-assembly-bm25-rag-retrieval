@@ -52,3 +52,27 @@ def test_graph_search_reaches_high_recall_with_few_comparisons():
     for query in q:
         index.search(query, 10, 80)
     assert (index.distance_count - before) / len(q) < 8000 / 4            # the exact scan would need 8,000 each
+
+
+def test_save_load_round_trip(tmp_path):
+    v, q = unit(1000, 16, 4), unit(10, 16, 5)
+    index = native.VectorIndex(16, 8, 50)
+    index.add(v)
+    index.save(tmp_path / "x.idx")
+    again = native.VectorIndex.load(tmp_path / "x.idx")
+    assert len(again) == 1000 and again.dim == 16 and again.memory_bytes == index.memory_bytes
+    for query in q:
+        a, b = index.search(query, 10, 50), again.search(query, 10, 50)
+        assert a[0].tolist() == b[0].tolist() and a[1].tolist() == b[1].tolist()
+    (tmp_path / "bad.idx").write_bytes(b"not an index")
+    with pytest.raises(OSError):
+        native.VectorIndex.load(tmp_path / "bad.idx")
+
+
+def test_wrong_dimension_is_an_error_not_a_crash():
+    index = native.VectorIndex(8)
+    index.add(unit(5, 8, 6))
+    with pytest.raises(ValueError):
+        index.search(np.zeros(9, np.float32))
+    with pytest.raises(ValueError):
+        native.VectorIndex(0)
