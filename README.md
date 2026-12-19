@@ -380,3 +380,46 @@ python scripts/report.py          # figures and results/summary.md
 
 Single experiments: `python experiments/run_all.py kernels|ann|quality|server`. Quality and agreement
 results are deterministic given the seeds; all timings depend on the machine.
+
+## Repository layout
+
+```
+native/              C++ and assembly: vsearch.h (C interface), kernels.asm, kernels.cpp, hnsw.cpp, capi.cpp, tests
+lexical/             Rust: BM25 index with a C interface (lexical.h), tests
+server/              Go: cgo bindings, tokenizer and embedder, fusion, HTTP server, tests
+python/hybridsearch/ native.py (ctypes), corpus.py, embed.py, retrieval.py, bundle.py, tokenizer.py
+sdk/typescript/      client, unit tests, live end-to-end script
+sql/query_log.sql    latency percentiles from the query log
+tests/               Python tests, including the cross-language system tests
+experiments/run_all.py, scripts/report.py, scripts/demo.sh
+docs/                design notes, the C interfaces, the file formats
+results/             JSON results, figures, summary
+```
+
+## Testing
+
+`make test` runs five test suites, 61 tests in all.
+
+| Suite | Tests | What it covers |
+|---|---|---|
+| `native/test_vsearch.cpp` | 8 | kernels agree at 17 lengths; exact search; recall rises with ef; all kernels give the same neighbours; save and load; corrupt and truncated files refused; empty index and duplicates; four threads searching at once |
+| `lexical` (cargo) | 8 | tokenizer, idf ordering, identifier lookup, one score by hand, tie-breaking, term-frequency saturation, the C interface including invalid UTF-8 |
+| `server` (go test, also with `-race`) | 10 | tokenizer against Rust, embedding, fusion by hand, the three modes, bad requests, query log and metrics, concurrent searches, broken bundles |
+| `sdk/typescript` (node:test) | 6 | request shape, no request for an empty query, 4xx not retried, 5xx and network errors retried with backoff, attempts reported |
+| `tests/` (pytest) | 29 | kernels against NumPy (Hypothesis), exact search against brute force, graph recall, tokenizers on arbitrary Unicode (Hypothesis), corpus, model, fusion, the quality claims as assertions, Go against Python on every mode, bit-identical embeddings, the TypeScript client against the live server, the SQL |
+
+## References
+
+* Y. Malkov, D. Yashunin, "Efficient and robust approximate nearest neighbor search using Hierarchical
+  Navigable Small World graphs", IEEE TPAMI 2018.
+* S. Robertson, H. Zaragoza, "The Probabilistic Relevance Framework: BM25 and Beyond", 2009.
+* G. Cormack, C. Clarke, S. Büttcher, "Reciprocal Rank Fusion outperforms Condorcet and individual rank
+  learning methods", SIGIR 2009.
+* N. Thakur et al., "BEIR: A Heterogeneous Benchmark for Zero-shot Evaluation of Information Retrieval
+  Models", NeurIPS 2021. Dense retrievers losing to BM25 outside their training distribution.
+* P. Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks", NeurIPS 2020.
+* L. Wu et al., "StarSpace: Embed All The Things!", AAAI 2018. Bag-of-words embeddings with a contrastive loss.
+
+## License
+
+MIT
