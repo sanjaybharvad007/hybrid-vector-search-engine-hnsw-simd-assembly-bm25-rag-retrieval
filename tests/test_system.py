@@ -18,3 +18,27 @@ from tests.conftest import ROOT
 def post(url, path, body):
     request = urllib.request.Request(url + path, data=json.dumps(body).encode(), headers={"content-type": "application/json"})
     return json.loads(urllib.request.urlopen(request, timeout=10).read())
+
+
+def sample_queries(bundle, n=40):
+    held = bundle["meta"]["held_out"][:n]
+    return [(q, kind) for kind in ("paraphrase", "keyword", "mixed") for q, _ in corpus_mod.queries(bundle["corpus"], held, kind, 8)]
+
+
+def test_server_reports_what_it_loaded(server, bundle):
+    health = json.loads(urllib.request.urlopen(server["url"] + "/health").read())
+    assert health["documents"] == 4000 and health["dim"] == bundle["model"].dim and health["kernel"] in ("scalar", "avx2", "asm")
+
+
+def test_go_and_python_compute_the_same_embedding_bit_for_bit(server, bundle):
+    """The server never runs PyTorch: it reads two exported files. The vectors must still be identical."""
+    for text in bundle["corpus"]["docs"][:60] + ["", "unknownword", "Mixed CASE " + bundle["corpus"]["docs"][0].upper()]:
+        got = post(server["url"], "/v1/embed", {"text": text})
+        assert got["tokens"] == tokenize(text) and got["known_tokens"] == bundle["model"].known(text)
+        assert np.array_equal(np.array(got["vector"], dtype=np.float32), bundle["model"].embed(text)), text
+
+
+@settings(max_examples=100, deadline=None)
+@given(st.text(max_size=40))
+def test_go_tokenizer_agrees_on_arbitrary_text(server, text):
+    assert post(server["url"], "/v1/embed", {"text": text})["tokens"] == tokenize(text)
