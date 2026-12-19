@@ -64,3 +64,38 @@ def build_vocab(texts, min_count: int = 2) -> list:
     to learn it from. This is the property that makes dense retrieval blind to exact identifiers."""
     counts = Counter(t for text in texts for t in tokenize(text))
     return sorted(w for w, c in counts.items() if c >= min_count)
+
+
+def train(pairs, vocab: list, dim: int = 64, epochs: int = 6, batch: int = 256, lr: float = 0.05, temperature: float = 0.05, seed: int = 0, log=None) -> Embedder:
+    """Contrastive training on (query, document) pairs: each query should be closer to its own document than
+    to the other documents in the batch."""
+    torch.manual_seed(seed)
+    index = {w: i for i, w in enumerate(vocab)}
+    bag = torch.nn.EmbeddingBag(len(vocab), dim, mode="mean")
+    torch.nn.init.normal_(bag.weight, std=0.1)
+    opt = torch.optim.Adam(bag.parameters(), lr=lr)
+
+    def encode(texts):
+        ids, offsets = [], []
+        for text in texts:
+            offsets.append(len(ids))
+            ids.extend(index[t] for t in tokenize(text) if t in index)
+        return torch.nn.functional.normalize(bag(torch.tensor(ids, dtype=torch.long), torch.tensor(offsets, dtype=torch.long)), dim=1)
+
+    usable = [(q, d) for q, d in pairs if any(t in index for t in tokenize(q))]
+    rng = np.random.default_rng(seed)
+    for epoch in range(epochs):
+        order, total = rng.permutation(len(usable)), 0.0
+        for start in range(0, len(order) - batch + 1, batch):
+            chunk = [usable[i] for i in order[start:start + batch]]
+            q, d = encode([c[0] for c in chunk]), encode([c[1] for c in chunk])
+            logits = q @ d.T / temperature
+            target = torch.arange(len(chunk))
+            loss = (torch.nn.functional.cross_entropy(logits, target) + torch.nn.functional.cross_entropy(logits.T, target)) / 2
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+            total += float(loss.detach())
+        if log:
+            log(f"epoch {epoch + 1}: loss {total / max(1, len(order) // batch):.3f}")
+    return Embedder(vocab, bag.weight.detach().numpy())
