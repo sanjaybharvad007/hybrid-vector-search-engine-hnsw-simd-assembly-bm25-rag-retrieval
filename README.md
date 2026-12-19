@@ -166,3 +166,56 @@ Rust indexes text, Go embeds queries, Python trains the model. All three must sp
 the same query means different things in different places. The rule is deliberately small: maximal runs of
 ASCII letters and digits, lower-cased; every other byte separates. Property tests feed arbitrary Unicode to
 all three and compare.
+
+### Embedding model (`python/hybridsearch/embed.py`)
+
+The mean of learned word vectors, normalised to unit length, trained with an in-batch contrastive loss on
+(query, document) pairs. It is the simplest model that can learn that different words mean the same thing.
+Words seen fewer than twice get no vector. To make Go and Python agree to the last bit, both sum in double
+precision in plain left-to-right order and round to float32 once; NumPy's own `sum` adds pairwise and
+differs in the last bit.
+
+### Hybrid search
+
+Each retriever returns its top 50; reciprocal rank fusion gives a document `1 / (60 + rank)` from each list
+it appears in. It needs no calibration between BM25 scores and distances, which are on unrelated scales.
+
+### The corpus (`python/hybridsearch/corpus.py`)
+
+3,000 concepts, each with four interchangeable words. A document mentions 12 concepts of one topic, one
+word each, plus a unique identifier token. A *paraphrase* query takes six of the document's concepts and,
+for each, keeps the document's word with probability 0.3 or else substitutes a synonym. A *keyword* query
+is the identifier. A *mixed* query is three paraphrased concepts and the identifier. Test queries are for
+2,000 documents whose queries were never used in training.
+
+## Findings
+
+1. **Each method has a blind spot the other does not.** Dense search finds 82% of paraphrased queries and
+   0% of identifiers. BM25 finds 100% of identifiers and 62% of paraphrases. Neither number is a tuning
+   problem: the identifier has no vector, and the paraphrase shares few words.
+2. **Hybrid search removes the blind spots but is not free.** It finds 100% of identifiers and 83% of
+   paraphrases. On mixed queries it finds 93% where BM25 alone finds 100%, and its mean reciprocal rank is
+   0.56 against 0.96: the right document is in the top ten but lower down, pushed there by dense results
+   that match the paraphrased half only.
+3. **Fusion can be worse than its better half.** When queries share no words with the document, BM25
+   returns fifty confident wrong answers and hybrid recall falls to 0.34 against 0.57 for dense alone. When
+   the embedding model is trained on 50,000 pairs, dense reaches 0.97 and hybrid 0.93. Rank fusion treats
+   both lists as equally trustworthy, and they are not.
+4. **The embedding model is worse than BM25 until it has enough data.** With 1,000 training pairs dense
+   recall is 0.19 and with 10,000 it is 0.61, level with BM25's 0.62. In that range hybrid is the better
+   choice (0.74 at 10,000 pairs). BM25 needs no training at all.
+5. **The graph index trades a little recall for a lot of speed, and the trade is adjustable per query.**
+   `ef = 40` gives recall 0.92 at 16,400 queries per second; `ef = 160` gives 0.986 at 5,900. The exact scan
+   manages 1,800.
+6. **SIMD gives 6 times at small dimensions and under 2 times at large ones.** At 64 and 128 dimensions the
+   kernel is compute-bound and AVX2 wins by 6.0 and 6.1 times. From 384 dimensions up the benchmark's
+   vectors no longer fit in cache and the gain falls to 2.3, 1.9 and 1.7 times.
+7. **Hand-written assembly bought nothing over intrinsics.** The two differ by about 5% or less at every
+   dimension in the kernel benchmark. In whole-index measurements they swapped places between two runs
+   (assembly about 19% slower in one, 17% to 20% faster in the next), which is the noise of this machine,
+   not a difference.
+8. **Inside a search the kernel matters about half as much as in isolation.** Switching from scalar to AVX2
+   speeds graph search 1.8 to 2.1 times, not 6: the rest of the time goes to following links, the priority
+   queues and cache misses on the vectors.
+9. **Six languages returned the same answer.** The same 4,500 queries through Python-to-C++/Rust and through
+   Go-to-C++/Rust gave identical ranked lists, and the TypeScript client received the same lists over HTTP.
