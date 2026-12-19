@@ -1,0 +1,11 @@
+{
+  "name": "hybridsearch-client",
+  "version": "1.0.0",
+  "description": "TypeScript client for the hybrid search server",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "engines": { "node": ">=22.18" },
+  "scripts": { "test": "node --test test/*.test.ts", "typecheck": "tsc --noEmit" },
+  "devDependencies": { "typescript": ">=5.7" },
+  "license": "MIT"
+}
